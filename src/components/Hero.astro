@@ -1,6 +1,7 @@
 ---
 import Icon from "./Icon.astro";
 import { profile } from "../data/profile";
+import { withBase } from "../utils/with-base";
 ---
 
 <header class="hero">
@@ -8,7 +9,7 @@ import { profile } from "../data/profile";
     <div class="avatar-ring">
       <img
         class="avatar"
-        src={profile.photo.src}
+        src={withBase(profile.photo.src)}
         alt={profile.photo.alt}
         width="168"
         height="168"
