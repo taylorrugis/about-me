@@ -1,0 +1,114 @@
+---
+import Icon from "./Icon.astro";
+import { profile } from "../data/profile";
+
+const { contact, name } = profile;
+const year = new Date().getFullYear();
+---
+
+<section id="contact" class="section" aria-labelledby="contact-title">
+  <div class="container">
+    <div class="panel glass">
+      <span class="section-label">// contact</span>
+      <h2 id="contact-title" class="section-title">
+        {contact.heading}
+      </h2>
+      <p class="blurb">{contact.blurb}</p>
+
+      <a class="btn btn-primary email" href={`mailto:${contact.email}`}>
+        <Icon name="mail" />
+        {contact.email}
+      </a>
+
+      <ul class="socials" role="list">
+        {contact.links.map((link) => (
+          <li>
+            <a
+              class="social"
+              href={link.href}
+              aria-label={link.label}
+              title={link.label}
+              {...(link.href.startsWith("http")
+                ? { target: "_blank", rel: "noopener noreferrer" }
+                : {})}
+            >
+              <Icon name={link.icon} size={20} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <p>
+      &copy; {year} {name}. Built with Astro, TypeScript &amp; WebGL.
+    </p>
+  </div>
+</footer>
+
+<style>
+  .panel {
+    max-width: 44rem;
+    margin-inline: auto;
+    padding: clamp(2rem, 1rem + 5vw, 4rem);
+    text-align: center;
+    background:
+      radial-gradient(30rem 14rem at 50% 0%, rgb(20 184 166 / 0.14), transparent 70%),
+      var(--surface);
+  }
+
+  .section-title {
+    margin-bottom: var(--space-m);
+  }
+
+  .blurb {
+    max-width: 34rem;
+    margin: 0 auto var(--space-l);
+    color: var(--muted);
+  }
+
+  .email {
+    font-size: var(--step-0);
+    word-break: break-all;
+  }
+
+  .socials {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-s);
+    margin-top: var(--space-l);
+    padding: 0;
+    list-style: none;
+  }
+
+  .social {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: rgb(15 23 42 / 0.5);
+    color: var(--text);
+    transition:
+      transform 0.25s var(--ease),
+      color 0.25s var(--ease),
+      border-color 0.25s var(--ease);
+  }
+
+  .social:hover {
+    transform: translateY(-3px);
+    color: var(--accent-2-strong);
+    border-color: var(--accent-2);
+  }
+
+  .footer {
+    padding-block: var(--space-l);
+    text-align: center;
+    font-size: var(--step--1);
+    color: var(--muted);
+  }
+</style>

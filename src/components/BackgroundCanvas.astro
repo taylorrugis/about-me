@@ -1,0 +1,36 @@
+---
+/**
+ * Fixed full-viewport canvas behind all content.
+ * Rendering logic lives in src/scripts/background/ — edit the shader there.
+ */
+---
+
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+<script>
+  import { init } from "../scripts/background";
+
+  const canvas = document.getElementById("bg-canvas");
+  if (canvas instanceof HTMLCanvasElement) {
+    init(canvas);
+  }
+</script>
+
+<style>
+  #bg-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    /* Fade in after the first frame so the CSS gradient shows until then. */
+    opacity: 0;
+    transition: opacity 1.2s ease;
+  }
+
+  #bg-canvas:global(.is-ready) {
+    opacity: 1;
+  }
+</style>

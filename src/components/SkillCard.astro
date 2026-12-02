@@ -1,0 +1,121 @@
+---
+import Icon from "./Icon.astro";
+import type { Skill } from "../data/profile";
+
+interface Props {
+  skill: Skill;
+}
+
+const { skill } = Astro.props;
+---
+
+<article class="card glass">
+  <div class="icon">
+    <Icon name={skill.icon} size={22} />
+  </div>
+  <h3 class="card-title">{skill.title}</h3>
+  <p class="card-desc">{skill.description}</p>
+  <ul class="tags" aria-label={`${skill.title} tools and technologies`}>
+    {skill.tags.map((tag) => (
+      <li>{tag}</li>
+    ))}
+  </ul>
+</article>
+
+<style>
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    height: 100%;
+    padding: var(--space-l) var(--space-l) var(--space-m);
+    border-radius: var(--radius-l);
+    transition:
+      transform 0.35s var(--ease),
+      background-color 0.35s var(--ease),
+      box-shadow 0.35s var(--ease);
+  }
+
+  /* Gradient border that fades in on hover (mask trick keeps the inside transparent). */
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    background: var(--gradient);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.35s var(--ease);
+    pointer-events: none;
+  }
+
+  .card:hover {
+    transform: translateY(-6px);
+    background: var(--surface-hover);
+    box-shadow: 0 24px 48px -20px rgb(20 184 166 / 0.35);
+  }
+
+  .card:hover::before {
+    opacity: 1;
+  }
+
+  .icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-m);
+    color: var(--accent-strong);
+    background: rgb(20 184 166 / 0.12);
+    border: 1px solid rgb(20 184 166 / 0.25);
+    margin-bottom: var(--space-xs);
+    transition:
+      color 0.35s var(--ease),
+      background-color 0.35s var(--ease),
+      border-color 0.35s var(--ease);
+  }
+
+  .card:hover .icon {
+    color: var(--accent-2-strong);
+    background: rgb(245 158 11 / 0.12);
+    border-color: rgb(245 158 11 / 0.3);
+  }
+
+  .card-title {
+    font-size: var(--step-1);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .card-desc {
+    color: var(--muted);
+    font-size: var(--step--1);
+    line-height: 1.6;
+    flex-grow: 1;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0;
+    margin-top: var(--space-s);
+    list-style: none;
+  }
+
+  .tags li {
+    padding: 0.2rem 0.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text);
+    background: rgb(148 163 184 / 0.08);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+  }
+</style>

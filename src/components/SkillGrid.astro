@@ -1,0 +1,55 @@
+---
+import SkillCard from "./SkillCard.astro";
+import { profile } from "../data/profile";
+---
+
+<section id="skills" class="section" aria-labelledby="skills-title">
+  <div class="container">
+    <header class="head">
+      <span class="section-label">// skills</span>
+      <h2 id="skills-title" class="section-title">
+        What I can do for you
+      </h2>
+    </header>
+
+    <ul class="grid" role="list">
+      {profile.skills.map((skill) => (
+        <li>
+          <SkillCard skill={skill} />
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .head {
+    text-align: center;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr));
+    gap: var(--space-m);
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Scroll-driven reveal where supported; static everywhere else. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .grid > li {
+        animation: reveal linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 60%;
+      }
+    }
+  }
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(32px) scale(0.98);
+    }
+  }
+</style>

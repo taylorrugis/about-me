@@ -1,0 +1,181 @@
+---
+import Icon from "./Icon.astro";
+import { profile } from "../data/profile";
+---
+
+<header class="hero">
+  <div class="container hero-inner">
+    <div class="avatar-ring">
+      <img
+        class="avatar"
+        src={profile.photo.src}
+        alt={profile.photo.alt}
+        width="168"
+        height="168"
+        fetchpriority="high"
+      />
+    </div>
+
+    <p class="hello">
+      <span class="dot" aria-hidden="true"></span>
+      Available for new projects
+    </p>
+
+    <h1 class="name">{profile.name}</h1>
+    <p class="title">
+      <span>{profile.title}</span>
+    </p>
+    <p class="tagline">{profile.tagline}</p>
+
+    <p class="location">
+      <Icon name="map-pin" size={16} />
+      {profile.location}
+    </p>
+
+    <div class="actions">
+      <a class="btn btn-primary" href="#contact">
+        <Icon name="mail" />
+        Contact me
+      </a>
+      <a class="btn btn-ghost" href="#skills">
+        View skills
+        <Icon name="arrow-down" />
+      </a>
+    </div>
+  </div>
+</header>
+
+<style>
+  .hero {
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    padding-block: var(--space-xl);
+    text-align: center;
+  }
+
+  .hero-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .avatar-ring {
+    padding: 4px;
+    border-radius: 50%;
+    background: var(--gradient);
+    box-shadow:
+      0 0 0 8px rgb(11 17 32 / 0.6),
+      0 20px 60px -15px rgb(20 184 166 / 0.6);
+    margin-bottom: var(--space-l);
+    animation: rise 0.8s var(--ease) both;
+  }
+
+  .avatar {
+    width: clamp(120px, 18vw, 168px);
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 4px solid var(--bg);
+    background: var(--bg-2);
+  }
+
+  .hello {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.9rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-full);
+    background: rgb(15 23 42 / 0.5);
+    backdrop-filter: blur(8px);
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    color: var(--muted);
+    margin-bottom: var(--space-m);
+    animation: rise 0.8s 0.08s var(--ease) both;
+  }
+
+  .dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 0 rgb(20 184 166 / 0.6);
+    animation: pulse 2.4s infinite;
+  }
+
+  .name {
+    font-size: var(--step-3);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    background: linear-gradient(180deg, var(--text-strong) 30%, #a5b4c8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: rise 0.8s 0.14s var(--ease) both;
+  }
+
+  .title {
+    margin-top: var(--space-s);
+    font-family: var(--font-mono);
+    font-size: var(--step-1);
+    font-weight: 500;
+    animation: rise 0.8s 0.2s var(--ease) both;
+  }
+
+  .title span {
+    background: var(--gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .tagline {
+    max-width: 38rem;
+    margin-top: var(--space-m);
+    color: var(--muted);
+    font-size: var(--step-0);
+    animation: rise 0.8s 0.26s var(--ease) both;
+  }
+
+  .location {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: var(--space-s);
+    font-size: var(--step--1);
+    color: var(--muted);
+    animation: rise 0.8s 0.3s var(--ease) both;
+  }
+
+  .location :global(svg) {
+    color: var(--accent-2);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-s);
+    margin-top: var(--space-l);
+    animation: rise 0.8s 0.36s var(--ease) both;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+
+  @keyframes pulse {
+    70% {
+      box-shadow: 0 0 0 10px rgb(20 184 166 / 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgb(20 184 166 / 0);
+    }
+  }
+</style>
