@@ -1,36 +1,43 @@
 ---
 /**
- * Fixed full-viewport canvas behind all content.
- * Rendering logic lives in src/scripts/background/ — edit the shader there.
+ * Fixed full-viewport background behind all content.
+ * The script creates one <canvas> per layer inside this container (see LAYERS in
+ * src/scripts/background/index.ts); later layers sit on top of earlier ones.
  */
 ---
 
-<canvas id="bg-canvas" aria-hidden="true"></canvas>
+<div id="bg-layers" aria-hidden="true"></div>
 
 <script>
   import { init } from "../scripts/background";
 
-  const canvas = document.getElementById("bg-canvas");
-  if (canvas instanceof HTMLCanvasElement) {
-    init(canvas);
+  const root = document.getElementById("bg-layers");
+  if (root) {
+    init(root);
   }
 </script>
 
 <style>
-  #bg-canvas {
+  #bg-layers {
     position: fixed;
     inset: 0;
     z-index: -1;
+    pointer-events: none;
+  }
+
+  /* Canvases are created at runtime, so they need :global to receive these styles. */
+  #bg-layers :global(canvas) {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     display: block;
-    pointer-events: none;
     /* Fade in after the first frame so the CSS gradient shows until then. */
     opacity: 0;
     transition: opacity 1.2s ease;
   }
 
-  #bg-canvas:global(.is-ready) {
+  #bg-layers :global(canvas.is-ready) {
     opacity: 1;
   }
 </style>

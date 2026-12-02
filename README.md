@@ -36,15 +36,24 @@ it picks up `.prettierrc.json` automatically.
 
 ## Background graphics
 
-All canvas code lives in `src/scripts/background/`:
+All canvas code lives in `src/scripts/background/`. The background is a stack of layers, each on its
+own `<canvas>`, configured in the `LAYERS` array in `index.ts` (bottom layer first). By default the
+halo rings are at the bottom (painting the page background) and the WebGL shader sits on top as a
+transparent mist that drifts over them. Remove an entry to turn that layer off,
+reorder entries to restack them, or set `blend` (a CSS `mix-blend-mode`, e.g. `"screen"`) on a layer.
 
-- `shaders/bg.frag` — the fragment shader. Edit this for quick changes. Uniforms available:
+- `halo.ts` — **Halo rings**. Canvas 2D port of the original jQuery `canvas_background_2`
+  experiment: 60 broken, stepped rings rotating in opposite directions. Tweak via `HaloOptions`
+  (`palette`: `site` / `blue` / `brown` / `red` / `grey`, `count`, `opacity`, `speed`, `center`,
+  `maxRadius`, `background` — `null` for transparent when layered) in its `LAYERS` entry.
+- `shaders/bg.frag` — **WebGL2 noise shader**. Uniforms available:
   `u_time`, `u_resolution`, `u_pointer` (0..1, smoothed), `u_scroll` (0..1), `u_dpr`.
 - `webgl.ts` — WebGL2 full-screen-triangle renderer (compile/link, uniforms).
-- `index.ts` — render loop: resizing, DPR, pause when hidden, reduced-motion still frame, pointer/scroll.
-  `RESOLUTION_SCALE` trades sharpness for GPU cost.
-- `types.ts` — the `BackgroundRenderer` interface. Implement it (Canvas 2D, WebGL, WebGPU…) and return it
-  from `createRenderer()` in `index.ts` to swap in your own renderer entirely.
+- `index.ts` — `LAYERS` config plus one render loop shared by every layer (in sync, same time /
+  pointer / scroll): per-layer resizing and DPR, pause when hidden, reduced-motion still frame.
+- `types.ts` — the `BackgroundRenderer` interface. Implement it (Canvas 2D, WebGL, WebGPU…) and add a
+  `LAYERS` entry to use your own. Set `resolutionScale` below 1 to trade sharpness for GPU cost (the
+  shader uses 0.5; the halo rings use 1 for crisp lines).
 
-If WebGL2 is unavailable or the shader fails to compile (error logged to the console), the canvas is removed
-and the CSS gradient on `body` shows instead.
+If a layer can't start (e.g. no WebGL2, or the shader fails to compile — error logged to the console),
+just that layer is dropped and the rest keep running. If none start, the CSS gradient on `body` shows.

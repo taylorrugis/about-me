@@ -23,6 +23,11 @@ export interface FrameState {
 }
 
 export interface BackgroundRenderer {
+  /**
+   * Fraction of native resolution to render at (default 1). Soft effects like noise
+   * shaders can use 0.5 to save GPU time; crisp line art should stay at 1.
+   */
+  resolutionScale?: number;
   /** Called whenever the canvas drawing buffer changes size. */
   resize(width: number, height: number, dpr: number): void;
   /** Draw one frame. */

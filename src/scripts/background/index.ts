@@ -1,69 +1,117 @@
 /**
- * Background canvas bootstrap and render loop.
+ * Background layers bootstrap and shared render loop.
  *
- * Handles everything a renderer shouldn't have to care about:
- *   - picking a renderer (with graceful fallback to the CSS background)
- *   - DPR-aware resizing
- *   - pausing when the tab is hidden or the canvas is off-screen
+ * Each entry in `LAYERS` gets its own <canvas>, stacked bottom → top. A single
+ * requestAnimationFrame loop drives every layer, so they stay in sync and share time,
+ * pointer and scroll. The loop also handles everything a renderer shouldn't care about:
+ *   - DPR-aware resizing (per layer, honouring each renderer's `resolutionScale`)
+ *   - pausing when the tab is hidden
  *   - honouring prefers-reduced-motion (renders a single still frame)
- *   - pointer + scroll tracking
+ *   - graceful fallback: a layer that can't start is dropped; if none start, the CSS
+ *     gradient on <body> stays visible
  *
- * To use your own graphics: edit `shaders/bg.frag`, or write a new renderer that
- * satisfies `BackgroundRenderer` (see types.ts) and add it to `createRenderer()`.
+ * To change the background: edit `LAYERS` below, tweak `shaders/bg.frag` or `halo.ts`, or
+ * write a new renderer that satisfies `BackgroundRenderer` (see types.ts) and add a layer.
  */
 import type { BackgroundRenderer, FrameState } from "./types";
 import { createShaderRenderer } from "./webgl";
+import { createHaloRenderer } from "./halo";
 import vertexSource from "./shaders/bg.vert?raw";
 import fragmentSource from "./shaders/bg.frag?raw";
 
-const MAX_DPR = 2;
-/** Render at a fraction of native resolution — noise backgrounds don't need full res. */
-const RESOLUTION_SCALE = 0.5;
-
-function createRenderer(canvas: HTMLCanvasElement): BackgroundRenderer | null {
-  // Try renderers in order of preference. Add your own here.
-  return createShaderRenderer(canvas, vertexSource, fragmentSource);
+interface LayerConfig {
+  /** Used as the canvas's data-layer attribute (handy in dev tools). */
+  name: string;
+  /** Build the renderer for this layer's canvas, or return null if unsupported. */
+  create: (canvas: HTMLCanvasElement) => BackgroundRenderer | null;
+  /** Optional CSS mix-blend-mode for how this layer combines with the layers below it. */
+  blend?: string;
 }
 
-export function init(canvas: HTMLCanvasElement): () => void {
-  const renderer = createRenderer(canvas);
-  if (!renderer) {
-    // No WebGL2 (or shader failed): leave the CSS gradient background visible.
-    canvas.remove();
+/**
+ * Background layers, bottom first. Remove an entry to turn that effect off.
+ * A canvas can only hold one context type, which is why each layer has its own canvas.
+ */
+const LAYERS: LayerConfig[] = [
+  {
+    name: "halo",
+    // Bottom layer, so it paints the solid page background itself (default `background`).
+    // Options (palette, count, speed, opacity…) — see `HaloOptions` in halo.ts.
+    create: (canvas) => createHaloRenderer(canvas),
+  },
+  {
+    name: "shader",
+    // Top layer: outputs transparent mist (premultiplied alpha) that drifts over the rings.
+    create: (canvas) => createShaderRenderer(canvas, vertexSource, fragmentSource),
+  },
+];
+
+const MAX_DPR = 2;
+
+interface Layer {
+  canvas: HTMLCanvasElement;
+  renderer: BackgroundRenderer;
+  /** Per-layer frame state: shared time/pointer/scroll plus this canvas's own size/DPR. */
+  state: FrameState;
+}
+
+export function init(root: HTMLElement): () => void {
+  // Values shared by every layer.
+  const shared = {
+    time: 0,
+    delta: 0,
+    pointer: { x: 0.5, y: 0.5 },
+    scroll: 0,
+  };
+
+  const layers: Layer[] = [];
+  for (const config of LAYERS) {
+    const canvas = document.createElement("canvas");
+    canvas.dataset.layer = config.name;
+    if (config.blend) canvas.style.mixBlendMode = config.blend;
+    root.append(canvas);
+
+    const renderer = config.create(canvas);
+    if (!renderer) {
+      // This layer can't run here (e.g. no WebGL2): drop it, keep the others.
+      canvas.remove();
+      continue;
+    }
+    layers.push({
+      canvas,
+      renderer,
+      // `pointer` is the same object as shared.pointer, so updates reach every layer.
+      state: { ...shared, width: 0, height: 0, dpr: 1 },
+    });
+  }
+
+  if (layers.length === 0) {
+    // Nothing could start: leave the CSS gradient background visible.
     return () => {};
   }
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  const state: FrameState = {
-    time: 0,
-    delta: 0,
-    width: 0,
-    height: 0,
-    dpr: 1,
-    pointer: { x: 0.5, y: 0.5 },
-    scroll: 0,
-  };
-
   let rafId = 0;
   let running = false;
   let lastNow = 0;
-  let firstFrame = true;
 
-  const drawFrame = () => {
-    renderer.render(state);
-    if (firstFrame) {
-      firstFrame = false;
-      canvas.classList.add("is-ready");
-    }
+  const drawLayer = (layer: Layer) => {
+    layer.state.time = shared.time;
+    layer.state.delta = shared.delta;
+    layer.state.scroll = shared.scroll;
+    layer.renderer.render(layer.state);
+    layer.canvas.classList.add("is-ready");
   };
+
+  const drawAll = () => layers.forEach(drawLayer);
 
   const tick = (now: number) => {
     const seconds = now / 1000;
-    state.delta = lastNow ? Math.min(seconds - lastNow, 0.1) : 0;
-    state.time += state.delta;
+    shared.delta = lastNow ? Math.min(seconds - lastNow, 0.1) : 0;
+    shared.time += shared.delta;
     lastNow = seconds;
-    drawFrame();
+    drawAll();
     rafId = requestAnimationFrame(tick);
   };
 
@@ -79,8 +127,9 @@ export function init(canvas: HTMLCanvasElement): () => void {
     cancelAnimationFrame(rafId);
   };
 
-  const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR) * RESOLUTION_SCALE;
+  const resizeLayer = (layer: Layer) => {
+    const { canvas, renderer, state } = layer;
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR) * (renderer.resolutionScale ?? 1);
     const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (width === state.width && height === state.height) return;
@@ -90,18 +139,21 @@ export function init(canvas: HTMLCanvasElement): () => void {
     state.height = height;
     state.dpr = dpr;
     renderer.resize(width, height, dpr);
-    if (!running) drawFrame(); // keep a still frame correct when paused / reduced motion
+    // Resizing clears a canvas, so redraw now if the loop isn't running.
+    if (!running) drawLayer(layer);
   };
 
+  const resizeAll = () => layers.forEach(resizeLayer);
+
   const onPointer = (e: PointerEvent) => {
-    state.pointer.x = e.clientX / window.innerWidth;
-    state.pointer.y = 1 - e.clientY / window.innerHeight;
+    shared.pointer.x = e.clientX / window.innerWidth;
+    shared.pointer.y = 1 - e.clientY / window.innerHeight;
   };
 
   const onScroll = () => {
     const max = document.documentElement.scrollHeight - window.innerHeight;
-    state.scroll = max > 0 ? window.scrollY / max : 0;
-    if (!running) drawFrame();
+    shared.scroll = max > 0 ? window.scrollY / max : 0;
+    if (!running) drawAll();
   };
 
   const onVisibility = () => (document.hidden ? stop() : start());
@@ -109,26 +161,29 @@ export function init(canvas: HTMLCanvasElement): () => void {
   const onMotionChange = () => {
     if (reducedMotion.matches) {
       stop();
-      drawFrame();
+      drawAll();
     } else {
       start();
     }
   };
 
-  const resizeObserver = new ResizeObserver(resize);
-  resizeObserver.observe(canvas);
+  // Every layer fills the same box, so observing the container is enough.
+  const resizeObserver = new ResizeObserver(resizeAll);
+  resizeObserver.observe(root);
 
   window.addEventListener("pointermove", onPointer, { passive: true });
   window.addEventListener("scroll", onScroll, { passive: true });
   document.addEventListener("visibilitychange", onVisibility);
   reducedMotion.addEventListener("change", onMotionChange);
 
-  resize();
-  onScroll();
   if (reducedMotion.matches) {
     // A fixed time gives a nicer still image than t = 0.
-    state.time = 12;
-    drawFrame();
+    shared.time = 12;
+  }
+  resizeAll();
+  onScroll();
+  if (reducedMotion.matches) {
+    drawAll();
   } else {
     start();
   }
@@ -140,6 +195,9 @@ export function init(canvas: HTMLCanvasElement): () => void {
     window.removeEventListener("scroll", onScroll);
     document.removeEventListener("visibilitychange", onVisibility);
     reducedMotion.removeEventListener("change", onMotionChange);
-    renderer.dispose();
+    for (const layer of layers) {
+      layer.renderer.dispose();
+      layer.canvas.remove();
+    }
   };
 }

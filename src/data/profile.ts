@@ -123,9 +123,9 @@ export const profile: Profile = {
     heading: "Let's work together",
     blurb:
       "Need a seasoned developer or architect for your next project? Get in touch — I'd love to hear what you're building.",
-    email: "taylor@rugis.com",
+    email: "taylorrugis@gmail.com",
     links: [
-      { label: "Email", href: "mailto:taylor@rugis.com", icon: "mail" },
+      { label: "Email", href: "mailto:taylorrugis@gmail.com", icon: "mail" },
       {
         label: "LinkedIn",
         href: "https://www.linkedin.com/in/taylor-rugis-2082ab36/",

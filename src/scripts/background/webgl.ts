@@ -54,12 +54,15 @@ export function createShaderRenderer(
   fragmentSource: string,
 ): BackgroundRenderer | null {
   const gl = canvas.getContext("webgl2", {
-    alpha: false,
+    // Transparent canvas so layers underneath show through wherever the shader outputs
+    // alpha < 1. Colours are premultiplied (rgb already multiplied by alpha) — the shader
+    // must output it that way, and keep rgb <= alpha.
+    alpha: true,
+    premultipliedAlpha: true,
     antialias: false,
     depth: false,
     stencil: false,
     powerPreference: "low-power",
-    premultipliedAlpha: false,
   });
   if (!gl) return null;
 
@@ -82,6 +85,9 @@ export function createShaderRenderer(
   const pointer = { x: 0.5, y: 0.5 };
 
   return {
+    // Soft noise doesn't need full resolution; halving it quarters the pixel count.
+    resolutionScale: 0.5,
+
     resize(width, height) {
       gl.viewport(0, 0, width, height);
     },

@@ -39,7 +39,8 @@ uniform float u_dpr;
 
 // ---- Palette (sRGB colours converted to 0..1 by dividing each hex byte by 255) ----------------
 
-// Page background #0b1120 -> (11, 17, 32) / 255. The base colour everything is mixed onto.
+// Page background #0b1120 -> (11, 17, 32) / 255. Not used while this shader is a transparent
+// top layer (the halo layer underneath paints the background); kept for opaque experiments.
 const vec3 BG = vec3(0.043, 0.067, 0.125);
 // Primary accent #14b8a6 -> (20, 184, 166) / 255. Used for the main flowing "clouds".
 const vec3 TEAL = vec3(0.078, 0.722, 0.651);
@@ -137,34 +138,66 @@ void main() {
   // Final pattern value: fbm sampled at p distorted by the second warp. Roughly 0..1.
   float f = fbm(p + 2.5 * r);
 
-  // Start every pixel as the plain page background colour.
-  vec3 col = BG;
-  // Blend in teal where the pattern is strong. smoothstep(0.45, 0.95, f) is 0 below 0.45, 1 above
-  // 0.95 and smooth in between, so only the "peaks" glow. TEAL * 0.55 darkens the teal, and the
-  // final * 0.55 caps the blend at 55%, keeping it subtle behind text.
-  col = mix(col, TEAL * 0.55, smoothstep(0.45, 0.95, f) * 0.55);
-  // Blend in amber where the second warp vector is long (strongly distorted areas). Using a
-  // different signal than `f` means amber appears in different places from teal. Capped at 28%.
-  col = mix(col, AMBER * 0.5, smoothstep(0.55, 1.0, length(r)) * 0.28);
+  // ---- Transparent "mist" output -------------------------------------------------------------
+  // This layer sits ON TOP of the halo rings, so instead of painting a solid background we build
+  // a see-through layer: `col` is PREMULTIPLIED colour (already multiplied by its own alpha) and
+  // `alpha` is how much this pixel covers what's underneath (0 = invisible, 1 = fully covers).
+  // Premultiplied maths makes layering simple: putting colour C with coverage A "over" what we
+  // have so far is  col = C*A + col*(1-A)  and  alpha = A + alpha*(1-A).
+
+  // Start fully transparent: no colour, no coverage — the rings show through untouched.
+  vec3 col = vec3(0.0);
+  // Running coverage of this pixel (0..1).
+  float alpha = 0.0;
+
+  // Teal mist where the pattern is strong. smoothstep(0.45, 0.95, f) is 0 below 0.45, 1 above
+  // 0.95 and smooth in between, so only the "peaks" appear. Capped at 55% coverage so the rings
+  // are always visible through the thickest mist.
+  float tealA = smoothstep(0.45, 0.95, f) * 0.55;
+  // Composite teal (darkened to 55% brightness so it isn't neon) over the empty layer.
+  col = TEAL * 0.55 * tealA + col * (1.0 - tealA);
+  // Coverage grows by the teal's coverage.
+  alpha = tealA + alpha * (1.0 - tealA);
+
+  // Amber where the second warp vector is long (strongly distorted areas). Using a different
+  // signal than `f` means amber appears in different places from teal. Capped at 28% coverage.
+  float amberA = smoothstep(0.55, 1.0, length(r)) * 0.28;
+  // Composite amber (half brightness) over the teal using the same "over" formula.
+  col = AMBER * 0.5 * amberA + col * (1.0 - amberA);
+  // Accumulate coverage.
+  alpha = amberA + alpha * (1.0 - amberA);
 
   // Pointer glow: distance from this pixel to the pointer, fed into exp(-3.5 * d), which is 1 at
   // the pointer and falls off smoothly to ~0 further away (3.5 controls how fast it fades).
   float glow = exp(-3.5 * length(uv - ptr));
-  // Add a faint teal light around the pointer (6% strength at its centre).
+  // Add faint teal LIGHT around the pointer. Adding colour without adding coverage is additive
+  // blending in premultiplied space — it brightens whatever is underneath, rings included.
   col += TEAL * glow * 0.06;
 
   // Vignette: 1.0 near the centre (distance < 0.2), fading to 0.0 at distance 1.4. Note the
   // arguments are reversed (edge0 > edge1), which inverts smoothstep so it decreases outward.
   float vig = smoothstep(1.4, 0.2, length(uv));
-  // Darken toward the edges: multiply by 0.55 at the edges up to 1.0 in the centre.
-  col *= mix(0.55, 1.0, vig);
+  // How much to darken this pixel: 0 in the centre, up to 45% at the edges.
+  float shade = 0.45 * (1.0 - vig);
+  // Composite BLACK with coverage `shade` over everything: black adds no colour (0 * shade), so
+  // the colour just shrinks by (1 - shade) — and because this layer is on top, it darkens the
+  // rings at the screen edges too, just like the original opaque vignette did.
+  col = col * (1.0 - shade);
+  // Black still covers what's underneath, so coverage grows.
+  alpha = shade + alpha * (1.0 - shade);
 
   // Dithering: dark gradients show visible "bands" because 8-bit screens only have 256 levels per
   // channel. Adding a tiny random offset (±0.5 of one level, i.e. ±0.5/255) per pixel breaks the
-  // bands up into invisible noise. fract(u_time) changes the pattern every frame so it doesn't
-  // look like a static texture.
-  col += (hash(gl_FragCoord.xy + fract(u_time)) - 0.5) / 255.0;
+  // bands up into invisible noise. Scaled by alpha so fully transparent pixels stay untouched.
+  // fract(u_time) changes the pattern every frame so it doesn't look like a static texture.
+  col += (hash(gl_FragCoord.xy + fract(u_time)) - 0.5) / 255.0 * alpha;
 
-  // Write the final colour. Alpha is 1.0 (fully opaque) since this is the backmost layer.
-  fragColor = vec4(col, 1.0);
+  // Keep colours valid: no negative values (dithering can push a tiny bit below 0).
+  col = max(col, 0.0);
+  // Premultiplied colour must never exceed its alpha, or browsers give undefined results.
+  // The additive pointer glow can, so raise coverage just enough to contain it.
+  alpha = max(alpha, max(col.r, max(col.g, col.b)));
+
+  // Write the final premultiplied colour and its coverage.
+  fragColor = vec4(col, alpha);
 }
